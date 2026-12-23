@@ -7,36 +7,32 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
 </p>
 
-**A single, importable RouterOS script that turns one MikroTik router into the core of a segmented, multi-link home lab: 4-way PCC load balancing across four WAN links, gateway health checks and four isolated VLANs.**
+One RouterOS script you import into a MikroTik router to make it the core of a segmented home lab. It balances traffic across four WAN links with PCC, checks each gateway with ping and splits the network into four isolated VLANs.
 
-Built and tested as a **virtual lab prototype** on RouterOS v7.13.3 (all WAN gateways point to a lab gateway, `192.168.122.1`). Adapt the WAN gateways before using it on real links.
+I built and tested it as a virtual lab prototype on RouterOS v7.13.3. All WAN gateways point to a lab gateway (`192.168.122.1`), so change them before you use it on real links.
 
 ---
 
-## The problem it solves
+## Why
 
-A home lab that runs AI workloads, IoT devices and the family network on the same flat LAN is slow and unsafe: one link carries everything, and any device can reach any other. This config shows how to fix both on a single router:
+A home lab that runs AI workloads, IoT devices and the family network on one flat LAN is slow and unsafe. One link carries everything, and any device can reach any other. This config fixes both on a single router. Every internet link is used at the same time instead of sitting idle as a backup. Lab, management, IoT and family traffic live in separate broadcast domains. And the family network can't reach the AI cluster.
 
-- **Use every internet link at once** instead of keeping backups idle.
-- **Keep lab, management, IoT and family traffic in separate broadcast domains.**
-- **Stop the family network from reaching the AI cluster.**
+## How it works
 
-## Highlights
+Load balancing uses PCC (Per Connection Classifier). Connections are classified with `per-connection-classifier=both-addresses-and-ports:4/0..4/3`, marked per WAN and routed through four dedicated routing tables (`to_WAN1` to `to_WAN4`). Each connection sticks to one link, so sessions don't break.
 
-- **4-way PCC load balancing:** connections are classified with `per-connection-classifier=both-addresses-and-ports:4/0..4/3`, marked per WAN and routed through four dedicated routing tables (`to_WAN1`..`to_WAN4`). Each connection sticks to one link, so sessions do not break.
-- **Four WAN links:** `ether1`..`ether4` get their addresses by DHCP client and are labelled for four providers (JT, HE, Oi, Starlink).
-- **Gateway health checks:** every default route uses `check-gateway=ping`, plus a main-table default route as fallback.
-- **Router-on-a-stick VLANs on `ether5`:**
+The WAN links are `ether1` to `ether4`. They get their addresses from a DHCP client and are labelled for four providers: JT, HE, Oi and Starlink. Every default route uses `check-gateway=ping`, and a default route in the main table works as a fallback.
 
-  | VLAN | Name | Subnet | DHCP |
-  |---|---|---|---|
-  | 10 | IA (AI cluster) | 10.10.10.0/24 | yes |
-  | 20 | MGMT | 10.20.20.0/24 | static |
-  | 30 | IOT | 10.30.30.0/24 | static |
-  | 40 | FAM (family) | 192.168.100.0/24 | yes |
+The VLANs run router-on-a-stick on `ether5`:
 
-- **L3 isolation:** a forward-chain drop rule blocks Family → AI cluster traffic.
-- **Per-WAN NAT:** one masquerade rule per WAN interface.
+| VLAN | Name | Subnet | DHCP |
+|---|---|---|---|
+| 10 | IA (AI cluster) | 10.10.10.0/24 | yes |
+| 20 | MGMT | 10.20.20.0/24 | static |
+| 30 | IOT | 10.30.30.0/24 | static |
+| 40 | FAM (family) | 192.168.100.0/24 | yes |
+
+A drop rule in the forward chain blocks traffic from Family to the AI cluster. NAT is one masquerade rule per WAN interface.
 
 ## Architecture
 
@@ -63,21 +59,21 @@ flowchart TB
 
 ## Run it in one command
 
-Upload `main_config.rsc` to the router (Winbox → Files, or `scp`) and run in the RouterOS terminal:
+Upload `main_config.rsc` to the router (Winbox → Files, or `scp`) and run this in the RouterOS terminal:
 
 ```routeros
 /import file-name=main_config.rsc
 ```
 
-> ⚠️ Import it on a lab router or a fresh configuration. Before using real links, replace `192.168.122.1` in `/ip route` with each provider's gateway.
+> Import it on a lab router or on a fresh configuration. Before using real links, replace `192.168.122.1` in `/ip route` with each provider's gateway.
 
 ## Screenshots
 
-> 📌 **Screenshot placeholder:** Winbox → IP → Firewall → Mangle with the PCC rules.
->
-> 📌 **Screenshot placeholder:** traffic split across the four WAN interfaces.
->
-> 📌 **Diagram placeholder:** lab topology (GNS3 / EVE-NG / CHR).
+Not added yet. The plan is to show:
+
+- Winbox → IP → Firewall → Mangle with the PCC rules
+- traffic split across the four WAN interfaces
+- the lab topology (GNS3, EVE-NG or CHR)
 
 ## Tech stack
 
@@ -94,6 +90,6 @@ MikroTik RouterOS v7 · PCC (Per Connection Classifier) · policy routing · 802
 
 ---
 
-## 🇧🇷 Resumo em português
+## Resumo em português
 
-Script único de **MikroTik RouterOS v7** para o núcleo de rede de um home lab: balanceamento de carga **PCC em 4 links** (JT, HE, Oi e Starlink), verificação de gateway por ping, **4 VLANs** isoladas (IA, Gerência, IoT e Família) e bloqueio da rede da Família ao cluster de IA. Foi feito e testado em laboratório virtual; para links reais, troque o gateway `192.168.122.1` pelo de cada provedor. Instale com `/import file-name=main_config.rsc`.
+É um script único de MikroTik RouterOS v7 para o núcleo de rede de um home lab. Ele faz balanceamento de carga PCC em 4 links (JT, HE, Oi e Starlink), verifica cada gateway por ping, separa a rede em 4 VLANs isoladas (IA, Gerência, IoT e Família) e impede que a rede da Família chegue ao cluster de IA. Fiz e testei em laboratório virtual; para links reais, troque o gateway `192.168.122.1` pelo de cada provedor. Para instalar, rode `/import file-name=main_config.rsc`.
